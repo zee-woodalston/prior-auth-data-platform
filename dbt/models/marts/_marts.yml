@@ -1,0 +1,115 @@
+version: 2
+
+models:
+  - name: fct_prior_auth_requests
+    description: One row per active request for a medical item or service, without member identifiers.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - {name: request_id, data_type: varchar, data_tests: [not_null, unique]}
+      - {name: plan_id, data_type: varchar, data_tests: [not_null]}
+      - {name: line_of_business, data_type: varchar}
+      - {name: service_code, data_type: varchar}
+      - {name: service_category, data_type: varchar}
+      - name: priority
+        data_type: varchar
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [standard, expedited]
+      - {name: channel, data_type: varchar}
+      - {name: submitted_at, data_type: timestamp, description: When the provider sent it (UTC).}
+      - {name: received_at, data_type: timestamp, description: When the payer received it (UTC). Starts the clock.}
+      - {name: is_extended, data_type: boolean, description: Review timeframe extended by up to 14 days.}
+      - {name: has_clinical_note, data_type: boolean, description: A note exists in raw. Its text is not published.}
+      - {name: due_at, data_type: timestamp, data_tests: [not_null]}
+      - {name: decided_at, data_type: timestamp, description: First final decision (UTC).}
+      - {name: report_year, data_type: integer, description: Calendar year of the decision.}
+      - {name: decision_hours, data_type: double, description: Calendar hours from receipt to first final decision.}
+      - {name: is_late, data_type: boolean}
+      - {name: initial_outcome, data_type: varchar}
+      - {name: denial_reason, data_type: varchar}
+      - {name: appeal_result, data_type: varchar, description: "overturned, upheld or pending, across all levels."}
+      - {name: final_outcome, data_type: varchar, description: Outcome after appeals. Partial approvals follow the project variable.}
+  - name: mart_cms_metrics
+    description: Annual public metrics with their numerators and denominators.
+    columns:
+      - name: metric
+        data_tests: [not_null]
+      - name: value
+        description: Percent or hours. Null when there was nothing to measure.
+  - name: mart_decision_breakdown
+    description: Decisions by service category, channel or denial reason.
+  - name: mart_open_requests
+    description: Undecided requests with their deadlines.
+    columns:
+      - name: request_id
+        data_tests: [not_null, unique]
+
+exposures:
+  - name: prior_auth_mcp_server
+    type: application
+    description: Read-only MCP server for AI agents. It opens a copy that holds only these marts.
+    owner:
+      name: zee-woodalston
+    depends_on:
+      - ref('fct_prior_auth_requests')
+      - ref('mart_cms_metrics')
+      - ref('mart_decision_breakdown')
+      - ref('mart_open_requests')
+
+unit_tests:
+  - name: deadline_follows_plan_priority_and_date
+    description: Seven days from 2026, fourteen before, 72 hours when expedited, and 14 more days if extended.
+    model: fct_prior_auth_requests
+    given:
+      - input: ref('plans')
+        rows: [{plan_id: P1, line_of_business: medicare_advantage}]
+      - input: ref('services')
+        rows: [{service_code: S1, service_category: imaging}]
+      - input: ref('decision_timeframes')
+        rows:
+          - {line_of_business: medicare_advantage, priority: standard, received_from: 2000-01-01, received_before: 2026-01-01, decision_hours: 336}
+          - {line_of_business: medicare_advantage, priority: standard, received_from: 2026-01-01, received_before: 9999-01-01, decision_hours: 168}
+          - {line_of_business: medicare_advantage, priority: expedited, received_from: 2000-01-01, received_before: 9999-01-01, decision_hours: 72}
+      - input: ref('stg_claims')
+        rows:
+          - {request_id: old, plan_id: P1, service_code: S1, priority: standard, received_at: 2025-12-31 23:00:00, is_extended: false, is_drug: false, status: active}
+          - {request_id: new, plan_id: P1, service_code: S1, priority: standard, received_at: 2026-01-01 00:00:00, is_extended: false, is_drug: false, status: active}
+          - {request_id: urgent, plan_id: P1, service_code: S1, priority: expedited, received_at: 2026-01-01 00:00:00, is_extended: false, is_drug: false, status: active}
+          - {request_id: longer, plan_id: P1, service_code: S1, priority: standard, received_at: 2026-01-01 00:00:00, is_extended: true, is_drug: false, status: active}
+          - {request_id: drug, plan_id: P1, service_code: S1, priority: standard, received_at: 2026-01-01 00:00:00, is_extended: false, is_drug: true, status: active}
+          - {request_id: gone, plan_id: P1, service_code: S1, priority: standard, received_at: 2026-01-01 00:00:00, is_extended: false, is_drug: false, status: cancelled}
+      - input: ref('int_first_decisions')
+        rows: []
+      - input: ref('int_appeal_results')
+        rows: []
+    expect:
+      rows:
+        - {request_id: old, due_at: 2026-01-14 23:00:00}
+        - {request_id: new, due_at: 2026-01-08 00:00:00}
+        - {request_id: urgent, due_at: 2026-01-04 00:00:00}
+        - {request_id: longer, due_at: 2026-01-22 00:00:00}
+  - name: no_appeals_is_null_not_zero
+    description: Zero would read as "every appeal failed".
+    model: mart_cms_metrics
+    given:
+      - input: ref('fct_prior_auth_requests')
+        rows:
+          - {request_id: R1, plan_id: P1, report_year: 2026, priority: standard, decided_at: 2026-01-02, final_outcome: denied, is_late: false, is_extended: false, decision_hours: 10}
+    expect:
+      rows:
+        - {metric: standard_approved, value: 0.0}
+        - {metric: expedited_approved, value: null}
+        - {metric: standard_denied, value: 100.0}
+        - {metric: expedited_denied, value: null}
+        - {metric: standard_approved_after_appeal, value: null}
+        - {metric: expedited_approved_after_appeal, value: null}
+        - {metric: standard_decided_on_time, value: 100.0}
+        - {metric: expedited_decided_on_time, value: null}
+        - {metric: extended_then_approved, value: 0.0}
+        - {metric: standard_mean_hours, value: 10.0}
+        - {metric: expedited_mean_hours, value: null}
+        - {metric: standard_median_hours, value: 10.0}
+        - {metric: expedited_median_hours, value: null}

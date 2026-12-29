@@ -1,0 +1,63 @@
+# Pipeline configuration.
+# Every value can be overridden with an environment variable using ${VAR:-default}.
+# See .env.example for the full list of supported variables.
+
+project_name: prior-auth-data-platform
+environment: ${PA_ENV:-local}
+log_level: ${PA_LOG_LEVEL:-INFO}
+
+paths:
+  data_dir: ${PA_DATA_DIR:-data}
+  artifacts_dir: ${PA_ARTIFACTS_DIR:-artifacts}
+  dbt_dir: ${PA_DBT_DIR:-dbt}
+
+generator:
+  seed: ${PA_SEED:-42}
+  n_requests: ${PA_N_REQUESTS:-20000}
+
+ingest:
+  # A load fails outright when more than this share of a file is rejected.
+  max_reject_rate: 0.05
+
+metrics:
+  # The CMS text does not say how to count a request approved only in part.
+  # denied is the cautious reading. The report shows what the other choice would change.
+  partial_approval_counts_as: ${PA_PARTIAL_COUNTS_AS:-denied}
+
+serving:
+  # Counts of 1 to (threshold - 1) are withheld from breakdowns, as in the CMS cell size policy.
+  min_cell_size: 11
+  max_rows: 50
+  host: ${PA_HOST:-127.0.0.1}
+  port: ${PA_PORT:-8000}
+  public_url: ${PA_PUBLIC_URL:-http://127.0.0.1:8000}
+  # Who a local (stdio) session acts as. HTTP sessions are identified by their token instead.
+  stdio_principal: ${PA_PRINCIPAL:-quality-analyst}
+
+# Who may use the MCP server. Analysts see aggregates; reviewers also see single requests.
+# Over HTTP, a principal without a token cannot connect.
+principals:
+  - name: quality-analyst
+    role: analyst
+    plans: [MA-1001, MCD-2001, QHP-3001, CHIP-4001]
+    token: ${PA_TOKEN_QUALITY_ANALYST:-}
+  - name: ma-reviewer
+    role: reviewer
+    plans: [MA-1001]
+    token: ${PA_TOKEN_MA_REVIEWER:-}
+  - name: medicaid-reviewer
+    role: reviewer
+    plans: [MCD-2001, CHIP-4001]
+    token: ${PA_TOKEN_MEDICAID_REVIEWER:-}
+
+agent:
+  # Only for `priorauth evaluate-agent`, which needs the `llm` extra and an API key.
+  model: ${PA_LLM_MODEL:-claude-opus-5-6}
+  max_tokens: 16000
+  max_turns: 8
+
+# `priorauth evaluate` exits non-zero, and CI fails, when a result crosses one of these.
+gates:
+  min_metric_match: 1.0
+  min_access_checks_passed: 1.0
+  max_leaks: 0

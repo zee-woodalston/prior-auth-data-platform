@@ -1,0 +1,35 @@
+name: prior_auth
+version: "1.0.0"
+profile: prior_auth
+require-dbt-version: [">=1.10.0", "<2.0.0"]
+
+model-paths: [models]
+seed-paths: [seeds]
+macro-paths: [macros]
+test-paths: [tests]
+
+flags:
+  send_anonymous_usage_stats: false
+
+vars:
+  # Queue positions and "overdue" are measured at this moment, not at the wall clock.
+  as_of: "2027-01-01T00:00:00+00:00"
+  # denied | approved. The CMS text does not address requests approved only in part.
+  partial_approval_counts_as: denied
+  fhir_ext: https://example.org/fhir/StructureDefinition
+
+models:
+  prior_auth:
+    staging:
+      +schema: staging
+      +materialized: view
+    intermediate:
+      +schema: intermediate
+      +materialized: view
+    marts:
+      +schema: marts
+      +materialized: table
+
+seeds:
+  prior_auth:
+    +schema: seeds

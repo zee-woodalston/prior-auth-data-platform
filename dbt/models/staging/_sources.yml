@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: raw
+    description: FHIR resources that passed their contract, one row per version received.
+    schema: raw
+    tables:
+      - name: fhir_resources
+        columns:
+          - name: resource_id
+            data_tests: [not_null]
+          - name: resource_type
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values: [Claim, ClaimResponse, Task, Patient]

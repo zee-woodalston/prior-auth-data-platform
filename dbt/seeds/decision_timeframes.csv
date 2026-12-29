@@ -1,0 +1,12 @@
+line_of_business,priority,received_from,received_before,decision_hours,source
+medicare_advantage,standard,2000-01-01,2026-01-01,336,14 calendar days before 2026
+medicare_advantage,standard,2026-01-01,9999-01-01,168,7 calendar days under CMS-0057-F
+medicare_advantage,expedited,2000-01-01,9999-01-01,72,72 hours
+medicaid_managed_care,standard,2000-01-01,2026-01-01,336,14 calendar days before 2026
+medicaid_managed_care,standard,2026-01-01,9999-01-01,168,7 calendar days under CMS-0057-F
+medicaid_managed_care,expedited,2000-01-01,9999-01-01,72,72 hours
+chip_managed_care,standard,2000-01-01,2026-01-01,336,14 calendar days before 2026
+chip_managed_care,standard,2026-01-01,9999-01-01,168,7 calendar days under CMS-0057-F
+chip_managed_care,expedited,2000-01-01,9999-01-01,72,72 hours
+qhp_ffe,standard,2000-01-01,9999-01-01,360,15 days; CMS-0057-F timeframes do not apply
+qhp_ffe,expedited,2000-01-01,9999-01-01,72,72 hours; CMS-0057-F timeframes do not apply

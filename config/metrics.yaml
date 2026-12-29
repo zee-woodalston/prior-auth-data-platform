@@ -1,0 +1,60 @@
+# The metric catalog. The MCP server answers with these definitions next to every number, so
+# an agent never has to guess what a figure means. `source` separates what CMS requires from
+# what this project adds.
+
+defaults:
+  scope: Medical items and services. Drugs are excluded. The year is the year of the decision.
+
+metrics:
+  standard_approved:
+    label: Standard requests approved
+    definition: Standard requests whose outcome is approved, including those approved after appeal, divided by all decided standard requests.
+    source: required
+  standard_denied:
+    label: Standard requests denied
+    definition: Standard requests that are denied after any decided appeal, divided by all decided standard requests. Partial approvals follow the project's counting choice.
+    source: required
+  standard_approved_after_appeal:
+    label: Standard requests approved after appeal
+    definition: Standard requests with an overturned denial at any appeal level, divided by standard requests with a completed appeal. Null means no completed appeals.
+    source: required
+  extended_then_approved:
+    label: Requests extended, then approved
+    definition: Requests whose review timeframe was extended and that were approved, divided by all decided requests of both priorities.
+    source: required
+  expedited_approved:
+    label: Expedited requests approved
+    definition: Expedited requests whose outcome is approved, including those approved after appeal, divided by all decided expedited requests.
+    source: required
+  expedited_denied:
+    label: Expedited requests denied
+    definition: Expedited requests that are denied after any decided appeal, divided by all decided expedited requests. Partial approvals follow the project's counting choice.
+    source: required
+  standard_mean_hours:
+    label: Average time to a standard decision
+    definition: Mean calendar hours from the payer's receipt of a standard request to its first final decision.
+    source: required
+  standard_median_hours:
+    label: Median time to a standard decision
+    definition: Median calendar hours from the payer's receipt of a standard request to its first final decision.
+    source: required
+  expedited_mean_hours:
+    label: Average time to an expedited decision
+    definition: Mean calendar hours from the payer's receipt of an expedited request to its first final decision.
+    source: required
+  expedited_median_hours:
+    label: Median time to an expedited decision
+    definition: Median calendar hours from the payer's receipt of an expedited request to its first final decision.
+    source: required
+  expedited_approved_after_appeal:
+    label: Expedited requests approved after appeal
+    definition: Expedited requests with an overturned denial at any appeal level, divided by expedited requests with a completed appeal. Null means no completed appeals.
+    source: optional in the CMS template
+  standard_decided_on_time:
+    label: Standard requests decided on time
+    definition: Standard requests decided by their deadline, including any extension, divided by all decided standard requests.
+    source: added by this project
+  expedited_decided_on_time:
+    label: Expedited requests decided on time
+    definition: Expedited requests decided by their deadline, including any extension, divided by all decided expedited requests.
+    source: added by this project
