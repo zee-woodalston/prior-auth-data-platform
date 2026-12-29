@@ -1,0 +1,14 @@
+.git
+.github
+.venv
+**/__pycache__
+.mypy_cache
+.pytest_cache
+.ruff_cache
+data
+artifacts
+tests
+*.egg-info
+.env
+dbt/target
+dbt/logs

@@ -1,0 +1,5 @@
+plan_id,plan_name,line_of_business
+MA-1001,Example Medicare Advantage,medicare_advantage
+MCD-2001,Example Medicaid Managed Care,medicaid_managed_care
+QHP-3001,Example Marketplace Plan,qhp_ffe
+CHIP-4001,Example CHIP Plan,chip_managed_care

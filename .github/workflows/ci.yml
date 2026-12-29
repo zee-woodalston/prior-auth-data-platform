@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[dev,llm]"
+      - name: Ruff lint
+        run: ruff check --output-format=github .
+      - name: Ruff format
+        run: ruff format --check .
+      - name: Mypy
+        run: mypy
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - run: pip install -e ".[dev,llm]"
+      - name: Pytest
+        run: pytest --cov --cov-report=term-missing --cov-report=xml
+      - name: Full pipeline with quality gates
+        run: |
+          priorauth run
+          cat artifacts/evaluation_report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload evaluation report
+        if: always() && matrix.python-version == '3.12'
+        uses: actions/upload-artifact@v7
+        with:
+          name: evaluation-report
+          path: |
+            artifacts/evaluation_report.md
+            artifacts/metrics.json
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: [lint, test]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build image
+        run: docker build -t prior-auth-data-platform:ci .
+      - name: Run pipeline in container
+        run: |
+          mkdir -p data artifacts && chmod 777 data artifacts
+          docker run --rm \
+            -v "$PWD/data:/app/data" -v "$PWD/artifacts:/app/artifacts" \
+            prior-auth-data-platform:ci run
+      - name: Call the MCP server over HTTP
+        run: |
+          token=$(openssl rand -hex 24)
+          docker run -d --name mcp -p 8000:8000 -e PA_HOST=0.0.0.0 \
+            -e PA_TOKEN_MA_REVIEWER="$token" -v "$PWD/data:/app/data" \
+            prior-auth-data-platform:ci serve --http
+          sleep 5
+          call() {
+            curl -sS --retry 10 --retry-all-errors --retry-delay 1 localhost:8000/mcp \
+              -H 'content-type: application/json' -H 'mcp-protocol-version: 2025-06-18' \
+              -H 'accept: application/json, text/event-stream' "$@" \
+              -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_plans","arguments":{}}}'
+          }
+          call -H "authorization: Bearer $token" | grep '"role":"reviewer"'
+          test "$(call -o /dev/null -w '%{http_code}')" = 401

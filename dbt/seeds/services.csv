@@ -1,0 +1,13 @@
+service_code,service_name,service_category
+IMG-MRI,MRI,imaging
+IMG-CT,CT scan,imaging
+SUR-KNEE,Knee replacement,surgery
+SUR-SPINE,Spinal fusion,surgery
+DME-CPAP,CPAP device,equipment
+DME-WHEEL,Power wheelchair,equipment
+POST-SNF,Skilled nursing facility stay,post_acute
+POST-HOME,Home health visits,post_acute
+BH-INPT,Inpatient behavioral health,behavioral_health
+LAB-GENE,Genetic testing,laboratory
+RX-BIOLOGIC,Biologic infusion,drug
+RX-GLP1,GLP-1 drug,drug

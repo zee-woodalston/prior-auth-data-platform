@@ -1,0 +1,41 @@
+version: 2
+
+models:
+  - name: int_first_decisions
+    columns:
+      - name: request_id
+        data_tests: [not_null, unique]
+  - name: int_appeal_results
+    columns:
+      - name: request_id
+        data_tests: [not_null, unique]
+
+unit_tests:
+  - name: pended_response_is_not_a_decision
+    description: The clock stops at the first final response, not at the interim one.
+    model: int_first_decisions
+    given:
+      - input: ref('stg_claim_responses')
+        rows:
+          - {response_id: a, request_id: R1, responded_at: 2026-01-01 08:00:00, review_action: pended}
+          - {response_id: b, request_id: R1, responded_at: 2026-01-03 08:00:00, review_action: denied}
+          - {response_id: c, request_id: R2, responded_at: 2026-01-01 08:00:00, review_action: pended}
+    expect:
+      rows:
+        - {request_id: R1, decided_at: 2026-01-03 08:00:00, initial_outcome: denied}
+  - name: any_overturned_level_wins
+    description: CMS counts all appeal levels together.
+    model: int_appeal_results
+    given:
+      - input: ref('stg_appeals')
+        rows:
+          - {request_id: R1, appeal_level: 1, appeal_outcome: upheld}
+          - {request_id: R1, appeal_level: 2, appeal_outcome: overturned}
+          - {request_id: R2, appeal_level: 1, appeal_outcome: upheld}
+          - {request_id: R2, appeal_level: 2, appeal_outcome: null}
+          - {request_id: R3, appeal_level: 1, appeal_outcome: upheld}
+    expect:
+      rows:
+        - {request_id: R1, appeal_levels: 2, appeal_result: overturned}
+        - {request_id: R2, appeal_levels: 2, appeal_result: pending}
+        - {request_id: R3, appeal_levels: 1, appeal_result: upheld}

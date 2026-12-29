@@ -1,0 +1,7 @@
+prior_auth:
+  target: "{{ env_var('PA_DBT_TARGET', 'local') }}"
+  outputs:
+    local:
+      type: duckdb
+      path: "{{ env_var('PA_WAREHOUSE_PATH', '../data/warehouse.duckdb') }}"
+      threads: 4

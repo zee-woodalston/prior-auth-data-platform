@@ -1,0 +1,43 @@
+version: 2
+
+models:
+  - name: stg_claims
+    description: Latest version of each prior authorization request. Bills in the same feed are left out.
+    columns:
+      - name: request_id
+        data_tests: [not_null, unique]
+      - name: received_at
+        description: When the payer received the request, in UTC. The decision clock starts here.
+        data_tests: [not_null]
+      - name: channel
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [api, portal, fax]
+  - name: stg_claim_responses
+    description: Payer responses, including interim ones.
+    columns:
+      - name: response_id
+        data_tests: [not_null, unique]
+      - name: review_action
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [approved, partial, denied, pended]
+      - name: request_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_claims')
+                field: request_id
+  - name: stg_appeals
+    description: Appeals at every level.
+    columns:
+      - name: appeal_id
+        data_tests: [not_null, unique]
+      - name: appeal_outcome
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [overturned, upheld]
